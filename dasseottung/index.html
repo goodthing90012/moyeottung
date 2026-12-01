@@ -253,6 +253,16 @@
         @keyframes empty-sway { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
         .tung-empty-bubble { transform-box: fill-box; transform-origin: 0% 100%; animation: empty-bubble-pop 3.2s ease-in-out infinite; }
         @keyframes empty-bubble-pop { 0%,100% { transform: rotate(-10deg) scale(1); } 50% { transform: rotate(-4deg) scale(1.08); } }
+        /* 홈 팝업(소진위험·재고 없음 등) 카테고리 묶음 */
+        .dash-cat-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 10px; margin-bottom: 4px; scrollbar-width: none; }
+        .dash-cat-chips::-webkit-scrollbar { display: none; }
+        .dash-cat-chip { flex-shrink: 0; padding: 6px 11px; border-radius: 99px; border: 1px solid #eee; background: #fafafa; font-size: 12px; font-weight: 700; color: #666; cursor: pointer; font-family: inherit; white-space: nowrap; }
+        .dash-cat-chip b { margin-left: 3px; color: #bbb; font-weight: 800; }
+        .dash-cat-chip.on { background: #333; border-color: #333; color: #fff; }
+        .dash-cat-chip.on b { color: #fff; opacity: .7; }
+        .dash-cat-head { display: flex; align-items: center; gap: 6px; margin: 14px 0 2px; font-size: 12px; font-weight: 800; color: #555; }
+        .dash-cat-head:first-child { margin-top: 2px; }
+        .dash-cat-head span { font-size: 11px; font-weight: 800; color: #fff; background: #ccc; border-radius: 99px; padding: 1px 7px; }
         .tung-empty-pill {
             margin-top: 4px; padding: 3px 7px; border-radius: 99px;
             background: #FFE3E6; color: #E5484D; font-size: 10px; font-weight: 900;
@@ -1390,6 +1400,7 @@
                 <div style="font-size:15px; font-weight:900;" id="dashPopupTitle"></div>
                 <button onclick="closeDashProductPopup()" style="background:none; border:none; font-size:20px; cursor:pointer; color:#aaa;">✕</button>
             </div>
+            <div id="dashPopupCats" class="dash-cat-chips" style="display:none;"></div>
             <div id="dashPopupList"></div>
         </div>
     </div>
@@ -6258,26 +6269,59 @@
             items = products.filter(p => !p.archived && isExhaustionRisk(p, today));
         }
 
-        if (items.length === 0) {
-            list.innerHTML = '<div style="text-align:center; color:#bbb; font-size:13px; padding:20px 0;">해당 제품이 없어요</div>';
-        } else {
-            list.innerHTML = items.map(p => {
-                const cat = categories.find(c => Number(c.id) === Number(p.categoryId));
-                const catName = cat ? cat.name : (Number(p.categoryId) === 0 ? '🫙 일단 쓰고 봄' : '미지정');
-                return `<div onclick="goToProductFromDash(${p.id})" style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer; -webkit-tap-highlight-color:transparent;">
-                    <div>
-                        <div style="font-size:13px; font-weight:700; color:#333;">${p.name} <span style="color:#CCC; font-weight:400;">›</span></div>
-                        <div style="font-size:11px; color:#aaa; margin-top:2px;">${catName}</div>
-                    </div>
-                    <div style="font-size:13px; font-weight:900; color:${type==='refill'?'#FF5A5F':(type==='risk'?'#E03131':'#E67E22')};">
-                        ${type==='refill' ? '재고 0개' : (type==='risk' ? `재고 ${p.stock}개` : '재고 1개')}
-                    </div>
-                </div>`;
-            }).join('');
-        }
+        dashPopupState = { type, items, cat: 'all' };
+        renderDashPopupBody();
         popup.style.display = 'block';
     }
 
+    // 팝업 목록을 카테고리별로 묶어서 그림 — 위쪽 칩으로 한 카테고리만 골라 볼 수도 있음
+    let dashPopupState = { type: null, items: [], cat: 'all' };
+    function dashCatName(p) {
+        const cat = categories.find(c => Number(c.id) === Number(p.categoryId));
+        return cat ? cat.name : (Number(p.categoryId) === 0 ? '🫙 일단 쓰고 봄' : '미지정');
+    }
+    function setDashPopupCat(name) {
+        dashPopupState.cat = (dashPopupState.cat === name) ? 'all' : name;
+        renderDashPopupBody();
+    }
+    function renderDashPopupBody() {
+        const { type, items, cat: selCat } = dashPopupState;
+        const list = document.getElementById('dashPopupList');
+        const chipsEl = document.getElementById('dashPopupCats');
+        if (!list) return;
+        if (items.length === 0) {
+            if (chipsEl) chipsEl.style.display = 'none';
+            list.innerHTML = '<div style="text-align:center; color:#bbb; font-size:13px; padding:20px 0;">해당 제품이 없어요</div>';
+            return;
+        }
+        // 카테고리별 묶기 (제품 많은 카테고리부터, 같으면 이름순)
+        const groups = new Map();
+        items.forEach(p => { const n = dashCatName(p); if (!groups.has(n)) groups.set(n, []); groups.get(n).push(p); });
+        const ordered = [...groups.entries()].sort((a, b) => (b[1].length - a[1].length) || a[0].localeCompare(b[0], 'ko'));
+        const esc = (t) => { const d = document.createElement('span'); d.textContent = String(t); return d.innerHTML; };
+        if (chipsEl) {
+            if (ordered.length > 1) {
+                chipsEl.innerHTML = `<button class="dash-cat-chip ${selCat === 'all' ? 'on' : ''}" onclick="setDashPopupCat('all')">전체<b>${items.length}</b></button>` +
+                    ordered.map(([n, arr], idx) => `<button class="dash-cat-chip ${selCat === n ? 'on' : ''}" onclick="setDashPopupCat(dashPopupCatNames[${idx}])">${esc(n)}<b>${arr.length}</b></button>`).join('');
+                window.dashPopupCatNames = ordered.map(([n]) => n);
+                chipsEl.style.display = 'flex';
+            } else { chipsEl.style.display = 'none'; }
+        }
+        const rowHtml = (p) => {
+            return `<div onclick="goToProductFromDash(${p.id})" style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid #f5f5f5; cursor:pointer; -webkit-tap-highlight-color:transparent;">
+                    <div>
+                        <div style="font-size:13px; font-weight:700; color:#333;">${p.name} <span style="color:#CCC; font-weight:400;">›</span></div>
+                    </div>
+                    <div style="font-size:13px; font-weight:900; color:${type==='refill'?'#FF5A5F':(type==='risk'?'#E03131':'#E67E22')};">
+                        재고 ${p.stock || 0}개
+                    </div>
+                </div>`;
+        };
+        list.innerHTML = ordered
+            .filter(([n]) => selCat === 'all' || selCat === n)
+            .map(([n, arr]) => `<div class="dash-cat-head">${esc(n)} <span>${arr.length}</span></div>` + arr.map(rowHtml).join(''))
+            .join('');
+    }
     // 대시보드 팝업의 제품을 눌러 내 화장대의 그 제품 카드로 이동 + 강조
     function goToProductFromDash(productId) {
         closeDashProductPopup();
