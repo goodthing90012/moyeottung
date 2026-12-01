@@ -247,6 +247,20 @@
             pointer-events: none; letter-spacing: -0.5px;
         }
         .tung-bottle-wrapper.empty .tung-text { color: #FF3B30; }
+        /* ── 다 쓴 병(텅) 표시: 빈 유리병 텅이 + '텅!' 말풍선 ── */
+        .tung-bottle-wrapper.empty { animation: empty-sway 3.2s ease-in-out infinite; cursor: default; }
+        .tung-bottle-wrapper.empty:hover { animation: empty-sway 3.2s ease-in-out infinite; }
+        @keyframes empty-sway { 0%,100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+        .tung-empty-bubble { transform-box: fill-box; transform-origin: 0% 100%; animation: empty-bubble-pop 3.2s ease-in-out infinite; }
+        @keyframes empty-bubble-pop { 0%,100% { transform: rotate(-10deg) scale(1); } 50% { transform: rotate(-4deg) scale(1.08); } }
+        .tung-empty-pill {
+            margin-top: 4px; padding: 3px 7px; border-radius: 99px;
+            background: #FFE3E6; color: #E5484D; font-size: 10px; font-weight: 900;
+            letter-spacing: -0.4px; line-height: 1; white-space: nowrap; pointer-events: none;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .tung-bottle-wrapper.empty, .tung-empty-bubble { animation: none; }
+        }
         .tung-bottle-wrapper.routine-readonly {
             cursor: default; pointer-events: none; opacity: 0.4;
             animation: none; filter: grayscale(0.55);
@@ -2639,6 +2653,33 @@
         saveToStorage(); setSearchText([]);
         showToast(`🗑 [${g.name}] 그룹을 삭제했어요`);
     }
+    // 다 쓴 병 그림 — 비어 있는 유리병 텅이(살짝 아쉬운 얼굴) + 머리 위 '텅!' 말풍선 + 바닥에 남은 한 방울
+    function emptyBottleSvg(id) {
+        const g = 'emptyGlass' + id;
+        return `<svg viewBox="0 0 44 58" style="width:100%; height:calc(100% - 18px); overflow:visible; display:block;" aria-label="다 쓴 병">
+            <defs>
+                <linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FFE6EA"/>
+                </linearGradient>
+            </defs>
+            <rect x="11" y="3" width="22" height="8.5" rx="4" fill="#F7D3D9" stroke="#EE9AA6" stroke-width="1.5"/>
+            <rect x="13.5" y="4.6" width="7" height="2.2" rx="1.1" fill="#fff" opacity=".7"/>
+            <path d="M10 11 Q10 17 7 19 L7 50 Q7 54 11 54 L33 54 Q37 54 37 50 L37 19 Q34 17 34 11 Z" fill="url(#${g})" stroke="#EE9AA6" stroke-width="1.5"/>
+            <rect x="10" y="22" width="3.2" height="17" rx="1.6" fill="#fff" opacity=".9"/>
+            <ellipse cx="25" cy="51.2" rx="3.2" ry="1.3" fill="#FFB3BE" opacity=".85"/>
+            <circle cx="17.5" cy="33" r="1.6" fill="#6B4E52"/>
+            <circle cx="26.5" cy="33" r="1.6" fill="#6B4E52"/>
+            <path d="M19.2 39.2 Q22 37.2 24.8 39.2" fill="none" stroke="#6B4E52" stroke-width="1.4" stroke-linecap="round"/>
+            <ellipse cx="14.6" cy="36.6" rx="2.2" ry="1.3" fill="#FFB3BE" opacity=".8"/>
+            <ellipse cx="29.4" cy="36.6" rx="2.2" ry="1.3" fill="#FFB3BE" opacity=".8"/>
+            <path id="liquidPath${id}" d="M9 53 L35 53 Z" fill="none"/>
+            <g class="tung-empty-bubble">
+                <rect x="25" y="-9" width="22" height="13" rx="6.5" fill="#FF5A5F"/>
+                <path d="M28 3.5 L26.5 8 L32 3.5 Z" fill="#FF5A5F"/>
+                <text x="36" y="0.6" text-anchor="middle" font-size="8.4" font-weight="900" fill="#fff" font-family="-apple-system,sans-serif">텅!</text>
+            </g>
+        </svg>`;
+    }
     let productSortRestored = false;
     function renderProducts() {
         if (!productSortRestored) { productSortRestored = true; restoreProductSort(); setTimeout(renderSearchGroups, 0); }
@@ -2839,8 +2880,8 @@
                     <div class="right-actions">
                         <div class="tung-bottle-wrapper ${isExhausted ? 'empty' : ''}"
                             onclick="${isExhausted ? `showToast('😢 이미 다 썼어요')` : (isCountUnopened ? `showToast('📦 먼저 개봉 버튼을 눌러 개봉해주세요!')` : `decrementCountStock(${p.id}, this)`)}"
-                            style="${(isExhausted || isCountUnopened) ? 'opacity:0.45; cursor:not-allowed;' : ''}">
-                            <svg viewBox="0 0 44 58" style="width:100%; height:calc(100% - 16px); overflow:visible; display:block;">
+                            style="${isCountUnopened ? 'opacity:0.45; cursor:not-allowed;' : ''}">
+                            ${isExhausted ? emptyBottleSvg(p.id) : `<svg viewBox="0 0 44 58" style="width:100%; height:calc(100% - 16px); overflow:visible; display:block;">
                               <!-- 뚜껑 -->
                               <rect x="10" y="2" width="24" height="9" rx="4"
                                 fill="${isExhausted ? '#eee' : '#FF8FA3'}"
@@ -2866,8 +2907,8 @@
                                 paint-order="stroke" stroke="white" stroke-width="3" stroke-linejoin="round">
                                 ${isExhausted ? '텅!' : p.stock + unit}
                               </text>
-                            </svg>
-                            <div class="tung-text">${isExhausted ? '😢텅' : (isCountUnopened ? '미개봉' : '사용')}</div>
+                            </svg>`}
+                            ${isExhausted ? '<div class="tung-empty-pill">다 썼어요</div>' : `<div class="tung-text">${isCountUnopened ? '미개봉' : '사용'}</div>`}
                         </div>
                     </div>`;
                 listEl.appendChild(card);
@@ -3190,7 +3231,7 @@
                     <div class="tung-bottle-wrapper ${isBottleEmpty ? 'empty' : ''}" 
                         onclick="${isUnopened ? `showToast('📦 먼저 개봉 버튼을 눌러 개봉해주세요!')` : `pressTung(${p.id}, this)`}"
                         style="${isUnopened ? 'opacity:0.45; cursor:not-allowed;' : ''}">
-                        <svg viewBox="0 0 44 58" style="width:100%; height:calc(100% - 16px); overflow:visible; display:block;">
+                        ${isBottleEmpty ? emptyBottleSvg(p.id) : `<svg viewBox="0 0 44 58" style="width:100%; height:calc(100% - 16px); overflow:visible; display:block;">
                           <!-- 뚜껑 -->
                           <rect x="10" y="2" width="24" height="9" rx="4" 
                             fill="${isBottleEmpty ? '#eee' : '#FF8FA3'}" 
@@ -3217,8 +3258,8 @@
                             paint-order="stroke" stroke="white" stroke-width="3" stroke-linejoin="round">
                             ${isBottleEmpty ? '텅!' : (isUnopened ? '봉인' : p.stock + '개')}
                           </text>
-                        </svg>
-                        <div class="tung-text">${isBottleEmpty ? '😢텅' : (isUnopened ? '미개봉' : '텅')}</div>
+                        </svg>`}
+                        ${isBottleEmpty ? '<div class="tung-empty-pill">다 썼어요</div>' : `<div class="tung-text">${isUnopened ? '미개봉' : '텅'}</div>`}
                     </div>
                 </div>`;
             listEl.appendChild(card);
