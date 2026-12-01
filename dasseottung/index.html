@@ -1395,13 +1395,14 @@
     
     <!-- 재고 팝업 -->
     <div id="dashProductPopup" style="display:none; position:fixed; inset:0; z-index:999; background:rgba(0,0,0,0.45);" onclick="closeDashProductPopup()">
-        <div onclick="event.stopPropagation()" style="position:absolute; bottom:0; left:0; right:0; background:white; border-radius:20px 20px 0 0; padding:20px 16px 36px; max-height:60vh; overflow-y:auto;">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <!-- 높이 고정(제품 수와 무관하게 같은 크기) — 제목·칩은 위에 고정, 목록만 스크롤 -->
+        <div onclick="event.stopPropagation()" style="position:absolute; bottom:0; left:0; right:0; background:white; border-radius:20px 20px 0 0; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); height:70vh; height:70dvh; box-sizing:border-box; display:flex; flex-direction:column;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-shrink:0;">
                 <div style="font-size:15px; font-weight:900;" id="dashPopupTitle"></div>
                 <button onclick="closeDashProductPopup()" style="background:none; border:none; font-size:20px; cursor:pointer; color:#aaa;">✕</button>
             </div>
-            <div id="dashPopupCats" class="dash-cat-chips" style="display:none;"></div>
-            <div id="dashPopupList"></div>
+            <div id="dashPopupCats" class="dash-cat-chips" style="display:none; flex-shrink:0;"></div>
+            <div id="dashPopupList" style="flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch;"></div>
         </div>
     </div>
 
@@ -6271,6 +6272,7 @@
 
         dashPopupState = { type, items, cat: 'all' };
         renderDashPopupBody();
+        list.scrollTop = 0;
         popup.style.display = 'block';
     }
 
@@ -6283,6 +6285,7 @@
     function setDashPopupCat(name) {
         dashPopupState.cat = (dashPopupState.cat === name) ? 'all' : name;
         renderDashPopupBody();
+        const l = document.getElementById('dashPopupList'); if (l) l.scrollTop = 0;
     }
     function renderDashPopupBody() {
         const { type, items, cat: selCat } = dashPopupState;
